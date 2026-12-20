@@ -42,3 +42,9 @@ Registry = "https://github.com/datapond-db/registry"
 
 [project.scripts]
 datapond = "datapond.cli:main"
+
+[tool.pytest.ini_options]
+addopts = "-m 'not network'"
+markers = [
+    "network: integration tests that reach real published artifacts (run with: pytest -m network)",
+]

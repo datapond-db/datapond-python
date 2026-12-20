@@ -8,14 +8,19 @@ name in SQL and ``con.register()``.
 """
 
 from pathlib import Path
-from typing import Union
+from typing import Optional, Union
 
 import duckdb
 
 from datapond.registry import get_database
 
 
-def connect(db_id: Union[str, list], local: bool = False, quiet: bool = False) -> duckdb.DuckDBPyConnection:
+def connect(
+    db_id: Union[str, list],
+    local: bool = False,
+    quiet: bool = False,
+    config: Optional[dict] = None,
+) -> duckdb.DuckDBPyConnection:
     """Connect to one or more datapond databases.
 
     Args:
@@ -23,6 +28,12 @@ def connect(db_id: Union[str, list], local: bool = False, quiet: bool = False) -
         local: If True, attach from local ~/.datapond/{db_id}.duckdb files
                instead of remote URLs. The files must already be downloaded.
         quiet: If True, suppress all progress messages.
+        config: Optional dict of DuckDB configuration settings (for example
+                ``{"memory_limit": "1GB", "threads": 2}``), applied when the
+                connection is created, before any database is attached.
+                Defaults to no settings, which preserves prior behavior.
+                DuckDB's memory limit bounds its buffer pool, not all Python
+                process allocations.
 
     Returns:
         A ``duckdb.DuckDBPyConnection``. With a single id that database is the
@@ -39,46 +50,66 @@ def connect(db_id: Union[str, list], local: bool = False, quiet: bool = False) -
         raise TypeError(f"db_id must be a string or list, got {type(db_id).__name__}")
 
     entries = [(did, get_database(did)) for did in db_ids]
-    return attach(entries, local=local, quiet=quiet, single=isinstance(db_id, str))
+    return attach(entries, local=local, quiet=quiet, single=isinstance(db_id, str), config=config)
 
 
-def attach(entries, local: bool = False, quiet: bool = False, single: bool = True) -> duckdb.DuckDBPyConnection:
-    """ATTACH every (db_id, registry entry) pair on a fresh DuckDB connection."""
-    con = duckdb.connect()
-    installed_httpfs = False
+def attach(
+    entries,
+    local: bool = False,
+    quiet: bool = False,
+    single: bool = True,
+    config: Optional[dict] = None,
+) -> duckdb.DuckDBPyConnection:
+    """ATTACH every (db_id, registry entry) pair on a fresh DuckDB connection.
 
-    for db_id, db in entries:
-        name = db.get("name", db_id)
-        size = db.get("size_gb", "?")
-        quoted = _quote_ident(db_id)
+    ``config`` is a dict of DuckDB settings applied at connection creation,
+    before any ATTACH. If attachment fails, the partially initialized
+    connection is closed before the error propagates.
+    """
+    if config is None:
+        config = {}
+    if not isinstance(config, dict):
+        raise TypeError(f"config must be a dict of DuckDB settings or None, got {type(config).__name__}")
 
-        if local:
-            if not quiet:
-                print(f"Connecting to {name} (local)...")
-            source = _local_path(db_id)
-        else:
-            if not quiet:
-                print(f"Connecting to {name} ({size} GB remote)...")
-            source = db["attach_url"]
-            if not installed_httpfs:
-                con.install_extension("httpfs")
-                con.load_extension("httpfs")
-                installed_httpfs = True
-        con.execute(f"ATTACH {_quote_literal(source)} AS {quoted} (READ_ONLY)")
+    con = duckdb.connect(config=config)
+    try:
+        installed_httpfs = False
 
-    if single:
-        con.execute(f"USE {_quote_ident(entries[0][0])}")
+        for db_id, db in entries:
+            name = db.get("name", db_id)
+            size = db.get("size_gb", "?")
+            quoted = _quote_ident(db_id)
 
-    if not quiet:
-        tables = con.sql(
-            "SELECT COUNT(*) FROM information_schema.tables "
-            "WHERE table_schema != 'information_schema' "
-            "AND table_name NOT IN ('_metadata', '_columns')"
-        ).fetchone()[0]
-        if len(entries) == 1:
-            print(f"Connected. {tables} tables available.")
-        else:
-            print(f"Connected. {tables} tables available across {len(entries)} databases.")
+            if local:
+                if not quiet:
+                    print(f"Connecting to {name} (local)...")
+                source = _local_path(db_id)
+            else:
+                if not quiet:
+                    print(f"Connecting to {name} ({size} GB remote)...")
+                source = db["attach_url"]
+                if not installed_httpfs:
+                    con.install_extension("httpfs")
+                    con.load_extension("httpfs")
+                    installed_httpfs = True
+            con.execute(f"ATTACH {_quote_literal(source)} AS {quoted} (READ_ONLY)")
+
+        if single:
+            con.execute(f"USE {_quote_ident(entries[0][0])}")
+
+        if not quiet:
+            tables = con.sql(
+                "SELECT COUNT(*) FROM information_schema.tables "
+                "WHERE table_schema != 'information_schema' "
+                "AND table_name NOT IN ('_metadata', '_columns')"
+            ).fetchone()[0]
+            if len(entries) == 1:
+                print(f"Connected. {tables} tables available.")
+            else:
+                print(f"Connected. {tables} tables available across {len(entries)} databases.")
+    except BaseException:
+        con.close()
+        raise
     return con
 
 
