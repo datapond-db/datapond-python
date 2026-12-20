@@ -70,11 +70,11 @@ def test_config_applied_before_attach(tiny_db, local_registry, monkeypatch):
         config={"threads": 1, "memory_limit": "256MiB"},
     )
     try:
-        assert con.sql("SELECT current_setting('threads')").fetchone()[0] == 1
-        limit = con.sql("SELECT current_setting('memory_limit')").fetchone()[0]
+        assert con.execute("SELECT current_setting('threads')").fetchone()[0] == 1
+        limit = con.execute("SELECT current_setting('memory_limit')").fetchone()[0]
         assert limit == "256.0 MiB"
         # The attach itself happened and the single id became the default catalog.
-        assert con.sql("SELECT value FROM records").fetchone()[0] == 42
+        assert con.execute("SELECT value FROM records").fetchone()[0] == 42
     finally:
         con.close()
 
@@ -87,7 +87,7 @@ def test_default_config_unchanged(tiny_db, local_registry):
 
     con = datapond.connect("tiny", local=True, quiet=True)
     try:
-        assert con.sql("SELECT value FROM records").fetchone()[0] == 42
+        assert con.execute("SELECT value FROM records").fetchone()[0] == 42
     finally:
         con.close()
 
@@ -146,14 +146,14 @@ def test_remote_attach_with_config_one_row():
     con = datapond.connect("fjc-judges", quiet=True,
                            config={"threads": 1, "memory_limit": "256MiB"})
     try:
-        assert con.sql("SELECT current_setting('threads')").fetchone()[0] == 1
-        table = con.sql(
+        assert con.execute("SELECT current_setting('threads')").fetchone()[0] == 1
+        table = con.execute(
             "SELECT table_name FROM information_schema.tables "
             "WHERE table_schema = 'main' "
             "AND table_name NOT IN ('_metadata', '_columns') "
             "ORDER BY table_name LIMIT 1"
         ).fetchone()[0]
-        row = con.sql(f'SELECT * FROM "{table}" LIMIT 1').fetchone()
+        row = con.execute(f'SELECT * FROM "{table}" LIMIT 1').fetchone()
         assert row is not None
     finally:
         con.close()
