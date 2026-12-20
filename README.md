@@ -21,10 +21,10 @@ alone does not repair the older client's internally generated ATTACH statement.
 
 Released versions through 0.1.7 crash in `connect()` under duckdb 2.x
 (`AttributeError: Relations no longer have fetchone()`; duckdb 2.0 removed
-`fetchone()` from relations, and the client's progress message used it). A
-fresh `pip install datapond` resolves the latest duckdb, so it hits this.
-Current source works on duckdb 1.x and 2.x; until the next release, pin
-`"duckdb<2"` alongside datapond 0.1.7.
+`fetchone()` from relations, and the client's progress message used it).
+Version 0.1.8 (released December 20, 2026) fixes this and works on duckdb
+1.x and 2.x — upgrade with `python -m pip install --upgrade datapond`. If
+you must stay on 0.1.7 or earlier, pin `"duckdb<2"` alongside it.
 
 Using R? Install the released [CRAN package](https://cran.r-project.org/package=datapond) (version 0.1.1, published November 17, 2026) with `install.packages("datapond")`. The development version lives at the [R source repository](https://github.com/datapond-db/datapond-r).
 
