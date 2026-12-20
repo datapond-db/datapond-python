@@ -98,7 +98,7 @@ def attach(
             con.execute(f"USE {_quote_ident(entries[0][0])}")
 
         if not quiet:
-            tables = con.sql(
+            tables = con.execute(
                 "SELECT COUNT(*) FROM information_schema.tables "
                 "WHERE table_schema != 'information_schema' "
                 "AND table_name NOT IN ('_metadata', '_columns')"
