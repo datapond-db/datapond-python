@@ -139,6 +139,57 @@ def test_partial_multi_attach_closes_connection(tiny_db, local_registry, created
     assert _is_closed(created_connections[0])
 
 
+def test_nonquiet_connect_table_count(tiny_db, local_registry, capsys):
+    """The non-quiet path's table count runs under the installed duckdb.
+
+    Regression test for duckdb 2.x, which removed fetchone() from relations:
+    released 0.1.7's ``con.sql(...).fetchone()`` raised AttributeError here,
+    so a fresh install with duckdb>=2.0 crashed in connect().
+    """
+    datapond_dir = local_registry / ".datapond"
+    datapond_dir.mkdir()
+    tiny_db.rename(datapond_dir / "tiny.duckdb")
+
+    con = datapond.connect("tiny", local=True)
+    try:
+        out = capsys.readouterr().out
+        assert "Connected. 1 tables available." in out
+    finally:
+        con.close()
+
+
+def test_describe_paths_under_installed_duckdb(tiny_db, monkeypatch, capsys):
+    """describe()'s database/table/search paths work on the installed duckdb
+    (they use connection-level fetchone/fetchall, kept in duckdb 2.x)."""
+    import importlib
+
+    describe_mod = importlib.import_module("datapond.describe")
+
+    base = duckdb.connect(str(tiny_db))
+    base.execute(
+        "CREATE TABLE _metadata AS SELECT 'records' AS table_name, "
+        "1 AS row_count, 'tiny fixture' AS description"
+    )
+    base.execute(
+        "CREATE TABLE _columns AS SELECT 'records' AS table_name, "
+        "'value' AS column_name, 'INTEGER' AS data_type, "
+        "0.0 AS null_pct, '42' AS example_value, NULL AS join_hint"
+    )
+    base.close()
+
+    def fake_connect(db_id, quiet=True, **kwargs):
+        return duckdb.connect(str(tiny_db), read_only=True)
+
+    monkeypatch.setattr(describe_mod, "connect", fake_connect)
+
+    datapond.describe("tiny")
+    assert "records" in capsys.readouterr().out
+    datapond.describe("tiny", table="records")
+    assert "value" in capsys.readouterr().out
+    datapond.describe("tiny", search="val")
+    assert "records" in capsys.readouterr().out
+
+
 @pytest.mark.network
 def test_remote_attach_with_config_one_row():
     """Bounded integration test: attach the smallest registered artifact
