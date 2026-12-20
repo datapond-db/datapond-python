@@ -19,7 +19,7 @@ the interpreter that runs your queries. Version 0.1.1 cannot attach IDs such as
 Current source already includes that fix; changing SQL quoting in your query
 alone does not repair the older client's internally generated ATTACH statement.
 
-Using R? Install the released [CRAN package](https://cran.r-project.org/package=datapond) with `install.packages("datapond")`. The [R source documentation](https://github.com/datapond-db/datapond-r) distinguishes CRAN 0.1.0 from development 0.1.1.
+Using R? Install the released [CRAN package](https://cran.r-project.org/package=datapond) (version 0.1.1, published November 17, 2026) with `install.packages("datapond")`. The development version lives at the [R source repository](https://github.com/datapond-db/datapond-r).
 
 An optional Hugging Face download backend is available:
 
@@ -99,17 +99,25 @@ con = datapond.connect("eoir", local=True)
 
 ### Bound memory before a query
 
-The Python client returns a DuckDB connection. Set limits after connecting and before running a query:
+Pass DuckDB settings with `config=`; they are applied when the connection is created, before any database is attached:
 
 ```python
 import datapond
-con = datapond.connect("onet")
-con.execute("SET memory_limit='128MiB'; SET threads=1; SET max_temp_directory_size='0B'")
+con = datapond.connect("onet", config={
+    "memory_limit": "128MiB", "threads": 1, "max_temp_directory_size": "0B",
+})
 con.sql("SELECT onet_soc_code, title FROM occupation_data ORDER BY onet_soc_code LIMIT 5").show()
 con.close()
 ```
 
-These settings take effect after attachment. To configure DuckDB before attachment, create a `duckdb.connect(config=...)` connection and use a dataset page's direct-URL example. The buffer-pool limit is not a cap on the entire Python process or a collected DataFrame. With spill disabled, larger queries can fail at the limit. Filter and select needed columns; `LIMIT` after a join or aggregate does not guarantee a small scan.
+The `config` argument was added after PyPI 0.1.7. On 0.1.7 and earlier, set limits after connecting and before running a query:
+
+```python
+con = datapond.connect("onet")
+con.execute("SET memory_limit='128MiB'; SET threads=1; SET max_temp_directory_size='0B'")
+```
+
+The buffer-pool limit is not a cap on the entire Python process or a collected DataFrame. With spill disabled, larger queries can fail at the limit. Filter and select needed columns; `LIMIT` after a join or aggregate does not guarantee a small scan.
 
 ### Download for offline use
 
