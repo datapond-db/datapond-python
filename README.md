@@ -19,6 +19,13 @@ the interpreter that runs your queries. Version 0.1.1 cannot attach IDs such as
 Current source already includes that fix; changing SQL quoting in your query
 alone does not repair the older client's internally generated ATTACH statement.
 
+Released versions through 0.1.7 crash in `connect()` under duckdb 2.x
+(`AttributeError: Relations no longer have fetchone()`; duckdb 2.0 removed
+`fetchone()` from relations, and the client's progress message used it). A
+fresh `pip install datapond` resolves the latest duckdb, so it hits this.
+Current source works on duckdb 1.x and 2.x; until the next release, pin
+`"duckdb<2"` alongside datapond 0.1.7.
+
 Using R? Install the released [CRAN package](https://cran.r-project.org/package=datapond) (version 0.1.1, published November 17, 2026) with `install.packages("datapond")`. The development version lives at the [R source repository](https://github.com/datapond-db/datapond-r).
 
 An optional Hugging Face download backend is available:
